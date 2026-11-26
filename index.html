@@ -13,8 +13,8 @@ label{display:block;font-weight:650;margin-bottom:9px}textarea{width:100%;min-he
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:15px}button{border:0;border-radius:10px;padding:11px 17px;font-weight:700;cursor:pointer;background:var(--blue);color:#081326}button.secondary{background:#263550;color:var(--text)}button:disabled{opacity:.5;cursor:not-allowed}
 .progress{height:7px;background:#26334d;border-radius:20px;overflow:hidden;margin-top:15px;display:none}.bar{height:100%;width:0;background:linear-gradient(90deg,#6ea8fe,#35d39a);transition:width .2s}
 .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:15px}.stat{background:#0d1629;border:1px solid var(--line);border-radius:12px;padding:12px}.stat b{display:block;font-size:23px}.stat span{font-size:12px;color:var(--muted)}.results-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.results-head h2{font-size:19px;margin:0}.filters{display:flex;gap:6px;flex-wrap:wrap}.filters button{font-size:12px;padding:7px 10px;background:#263550;color:#dce7fa}.filters button.active{background:#6ea8fe;color:#081326}
-.item{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;background:#0d1629;border:1px solid var(--line);border-radius:12px;padding:13px;margin-top:10px}.url{font:12px/1.5 ui-monospace,monospace;color:#c8d6ed;overflow-wrap:anywhere}.status{font-size:12px;font-weight:750;border-radius:99px;padding:5px 9px;white-space:nowrap}.ok{background:#103c32;color:#6ef0bf}.bad{background:#48202c;color:#ff9aaa}.wait{background:#45391d;color:#ffda82}.detail{font-size:12px;color:var(--muted);margin-top:5px}.empty{color:var(--muted);text-align:center;padding:25px 8px}.note{font-size:12px;color:var(--muted);line-height:1.65;margin:14px 2px 0}.hidden{display:none!important}
-@media(max-width:560px){main{margin-top:22px}.card{padding:15px}.summary{gap:6px}.stat{padding:9px}.stat b{font-size:19px}.item{grid-template-columns:1fr;gap:8px}.status{justify-self:start}}
+.result-box{background:#0d1629;border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}.result-box-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.result-box-head h3{font-size:15px;margin:0}.result-box-head button{font-size:12px;padding:8px 12px}.link-list{font:12px/1.7 ui-monospace,monospace;color:#c8d6ed;overflow-wrap:anywhere;white-space:pre-wrap;max-height:360px;overflow:auto}.result-box.good-box{border-color:#24634f}.result-box.bad-box{border-color:#713342}.empty{color:var(--muted);text-align:center;padding:25px 8px}.note{font-size:12px;color:var(--muted);line-height:1.65;margin:14px 2px 0}.hidden{display:none!important}
+@media(max-width:560px){main{margin-top:22px}.card{padding:15px}.summary{gap:6px}.stat{padding:9px}.stat b{font-size:19px}.result-box{padding:11px}.result-box-head{align-items:flex-start}}
 </style>
 </head>
 <body>
@@ -26,8 +26,8 @@ label{display:block;font-weight:650;margin-bottom:9px}textarea{width:100%;min-he
  </header>
  <section class="card">
   <label for="urls">Masukkan link video</label>
-  <textarea id="urls" placeholder="Tempel link MP4 di sini, satu link per baris&#10;https://cdn.videy.co/xxxx.mp4&#10;https://cdn.videy.co/yyyy.mp4"></textarea>
-  <p class="hint">Bisa tempel banyak link sekaligus. Link duplikat akan dihitung satu kali.</p>
+  <textarea id="urls" placeholder="Tempel link MP4 di sini, satu link per baris&#10;https://cdn.videy.co/xxxx.mp4&#10;cdn.videy.co/yyyy.mp4"></textarea>
+  <p class="hint">Bisa tempel link dengan atau tanpa https://, termasuk yang dibungkus tanda kutip dan koma. Link duplikat dihitung satu kali.</p>
   <div class="actions">
    <button id="check">▶ Periksa semua link</button>
    <button id="clear" class="secondary">Bersihkan</button>
@@ -59,27 +59,49 @@ const $=id=>document.getElementById(id);
 let records=[], currentFilter='all', running=false;
 function normalizeLinks(text){
  const found=text.split(/\s+/).map(s=>s.trim()).filter(Boolean);
- const unique=[...new Set(found)];
- return unique.map(raw=>{try{const u=new URL(raw);if(!/^https?:$/.test(u.protocol))return null;return u.href}catch{return null}}).filter(Boolean);
+ const cleaned=found.map(raw=>{
+  // Hapus tanda kutip dan koma yang menempel di awal/akhir link.
+  raw=raw.replace(/^["'“”`,]+|["'“”`,]+$/g,'');
+  if(!raw)return null;
+  // Jika protokol tidak ditulis, gunakan HTTPS secara otomatis.
+  if(!/^https?:\/\//i.test(raw))raw='https://'+raw.replace(/^\/\//,'');
+  try{const u=new URL(raw);if(!/^https?:$/.test(u.protocol))return null;return u.href}catch{return null}
+ }).filter(Boolean);
+ return [...new Set(cleaned)];
 }
 function render(){
  $('total').textContent=records.length;
  $('good').textContent=records.filter(x=>x.status==='ok').length;
  $('failed').textContent=records.filter(x=>x.status==='bad').length;
  $('copy').disabled=!records.length;
- const list=records.filter(x=>currentFilter==='all'||x.status===currentFilter);
+ const good=records.filter(x=>x.status==='ok');
+ const bad=records.filter(x=>x.status==='bad');
+ const waiting=records.filter(x=>x.status==='wait');
+ const showGood=currentFilter==='all'||currentFilter==='ok';
+ const showBad=currentFilter==='all'||currentFilter==='bad';
  $('results').innerHTML='';
- if(!list.length){$('results').innerHTML='<div class="empty">Tidak ada hasil untuk filter ini.</div>';return}
- list.forEach((r)=>{
-  const el=document.createElement('div');el.className='item';
-  const left=document.createElement('div');
-  const url=document.createElement('div');url.className='url';url.textContent=r.url;
-  const detail=document.createElement('div');detail.className='detail';detail.textContent=r.detail||'Sedang diperiksa…';
-  left.append(url,detail);
-  const badge=document.createElement('span');badge.className='status '+(r.status==='ok'?'ok':r.status==='bad'?'bad':'wait');
-  badge.textContent=r.status==='ok'?'BISA DIPUTAR':r.status==='bad'?'GAGAL DIMUAT':'MEMERIKSA';
-  el.append(left,badge);$('results').append(el);
- });
+ function makeBox(title,items,kind,emptyText){
+  const box=document.createElement('div');box.className='result-box '+kind;
+  const head=document.createElement('div');head.className='result-box-head';
+  const h=document.createElement('h3');h.textContent=title+' ('+items.length+')';
+  const copy=document.createElement('button');copy.className='secondary';copy.textContent='Copy';copy.disabled=!items.length;
+  copy.addEventListener('click',async()=>{
+   try{await navigator.clipboard.writeText(items.map(x=>x.url).join('\n'));$('progressText').textContent='Link '+title.toLowerCase()+' berhasil disalin.'}
+   catch{$('progressText').textContent='Clipboard tidak tersedia di browser ini.'}
+  });
+  head.append(h,copy);
+  const list=document.createElement('div');list.className='link-list';
+  list.textContent=items.length?items.map(x=>x.url).join('\n')+(waiting.length&&currentFilter==='all'?'\n':''):emptyText;
+  box.append(head,list);$('results').append(box);
+ }
+ if(showGood)makeBox('VIDEO BISA DIPUTAR',good,'good-box','Belum ada video yang berhasil dimuat.');
+ if(showBad)makeBox('VIDEO TIDAK BISA DIPUTAR',bad,'bad-box','Belum ada link yang gagal dimuat.');
+ if(waiting.length&&currentFilter==='all'){
+  const pending=document.createElement('div');pending.className='result-box';
+  const h=document.createElement('h3');h.textContent='SEDANG DIPERIKSA ('+waiting.length+')';h.style.margin='0 0 10px';
+  const list=document.createElement('div');list.className='link-list';list.textContent=waiting.map(x=>x.url).join('\n');
+  pending.append(h,list);$('results').append(pending);
+ }
 }
 function inspect(url){
  return new Promise(resolve=>{
