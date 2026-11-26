@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Videy MP4 Link Checker</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#121a2e;--panel2:#18233b;--line:#293653;--text:#edf3ff;--muted:#9aa9c4;--blue:#6ea8fe;--green:#35d39a;--red:#ff7185;--yellow:#f5c76b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#172746 0,#0b1020 55%);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;min-height:100vh}
+main{width:min(980px,100% - 30px);margin:38px auto 60px}.hero{text-align:center;margin-bottom:26px}.tag{display:inline-block;border:1px solid #36517c;color:#a9c9ff;border-radius:99px;padding:5px 12px;font-size:12px;letter-spacing:.06em}.hero h1{font-size:clamp(27px,5vw,42px);margin:14px 0 8px;line-height:1.12}.hero p{color:var(--muted);margin:0}
+.card{background:linear-gradient(145deg,rgba(24,35,59,.96),rgba(17,26,46,.96));border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 18px 50px #0003;margin-bottom:16px}
+label{display:block;font-weight:650;margin-bottom:9px}textarea{width:100%;min-height:150px;resize:vertical;background:#0b1325;border:1px solid #344563;border-radius:12px;color:var(--text);padding:14px;font:14px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;outline:none}textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px #6ea8fe20}.hint{font-size:12px;color:var(--muted);margin:8px 0 0}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:15px}button{border:0;border-radius:10px;padding:11px 17px;font-weight:700;cursor:pointer;background:var(--blue);color:#081326}button.secondary{background:#263550;color:var(--text)}button:disabled{opacity:.5;cursor:not-allowed}
+.progress{height:7px;background:#26334d;border-radius:20px;overflow:hidden;margin-top:15px;display:none}.bar{height:100%;width:0;background:linear-gradient(90deg,#6ea8fe,#35d39a);transition:width .2s}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:15px}.stat{background:#0d1629;border:1px solid var(--line);border-radius:12px;padding:12px}.stat b{display:block;font-size:23px}.stat span{font-size:12px;color:var(--muted)}.results-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.results-head h2{font-size:19px;margin:0}.filters{display:flex;gap:6px;flex-wrap:wrap}.filters button{font-size:12px;padding:7px 10px;background:#263550;color:#dce7fa}.filters button.active{background:#6ea8fe;color:#081326}
+.item{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;background:#0d1629;border:1px solid var(--line);border-radius:12px;padding:13px;margin-top:10px}.url{font:12px/1.5 ui-monospace,monospace;color:#c8d6ed;overflow-wrap:anywhere}.status{font-size:12px;font-weight:750;border-radius:99px;padding:5px 9px;white-space:nowrap}.ok{background:#103c32;color:#6ef0bf}.bad{background:#48202c;color:#ff9aaa}.wait{background:#45391d;color:#ffda82}.detail{font-size:12px;color:var(--muted);margin-top:5px}.empty{color:var(--muted);text-align:center;padding:25px 8px}.note{font-size:12px;color:var(--muted);line-height:1.65;margin:14px 2px 0}.hidden{display:none!important}
+@media(max-width:560px){main{margin-top:22px}.card{padding:15px}.summary{gap:6px}.stat{padding:9px}.stat b{font-size:19px}.item{grid-template-columns:1fr;gap:8px}.status{justify-self:start}}
+</style>
+</head>
+<body>
+<main>
+ <header class="hero">
+  <span class="tag">MP4 • LINK DIAGNOSTIC</span>
+  <h1>Videy Link Checker</h1>
+  <p>Cek link MP4 satu per satu dan lihat apakah videonya berhasil dimuat.</p>
+ </header>
+ <section class="card">
+  <label for="urls">Masukkan link video</label>
+  <textarea id="urls" placeholder="Tempel link MP4 di sini, satu link per baris&#10;https://cdn.videy.co/xxxx.mp4&#10;https://cdn.videy.co/yyyy.mp4"></textarea>
+  <p class="hint">Bisa tempel banyak link sekaligus. Link duplikat akan dihitung satu kali.</p>
+  <div class="actions">
+   <button id="check">▶ Periksa semua link</button>
+   <button id="clear" class="secondary">Bersihkan</button>
+   <button id="copy" class="secondary" disabled>Salin hasil</button>
+  </div>
+  <div class="progress" id="progress"><div class="bar" id="bar"></div></div>
+  <p class="hint" id="progressText" aria-live="polite"></p>
+ </section>
+ <section class="card">
+  <div class="summary">
+   <div class="stat"><b id="total">0</b><span>Total link</span></div>
+   <div class="stat"><b id="good" style="color:var(--green)">0</b><span>Video berhasil dimuat</span></div>
+   <div class="stat"><b id="failed" style="color:var(--red)">0</b><span>Gagal / tidak terkonfirmasi</span></div>
+  </div>
+  <div class="results-head">
+   <h2>Hasil pemeriksaan</h2>
+   <div class="filters">
+    <button class="active" data-filter="all">Semua</button>
+    <button data-filter="ok">Berhasil</button>
+    <button data-filter="bad">Gagal</button>
+   </div>
+  </div>
+  <div id="results"><div class="empty">Belum ada pemeriksaan. Tempel link lalu tekan tombol periksa.</div></div>
+  <p class="note"><b>Catatan:</b> Status “berhasil dimuat” berarti browser menerima data video dan mendeteksi video siap diputar. “Gagal / tidak terkonfirmasi” belum tentu berarti file rusak—bisa juga karena koneksi, server CDN, pembatasan akses, atau format/codec yang tidak didukung browser. Pemeriksaan ini dilakukan dari browser perangkat Anda.</p>
+ </section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let records=[], currentFilter='all', running=false;
+function normalizeLinks(text){
+ const found=text.split(/\s+/).map(s=>s.trim()).filter(Boolean);
+ const unique=[...new Set(found)];
+ return unique.map(raw=>{try{const u=new URL(raw);if(!/^https?:$/.test(u.protocol))return null;return u.href}catch{return null}}).filter(Boolean);
+}
+function render(){
+ $('total').textContent=records.length;
+ $('good').textContent=records.filter(x=>x.status==='ok').length;
+ $('failed').textContent=records.filter(x=>x.status==='bad').length;
+ $('copy').disabled=!records.length;
+ const list=records.filter(x=>currentFilter==='all'||x.status===currentFilter);
+ $('results').innerHTML='';
+ if(!list.length){$('results').innerHTML='<div class="empty">Tidak ada hasil untuk filter ini.</div>';return}
+ list.forEach((r)=>{
+  const el=document.createElement('div');el.className='item';
+  const left=document.createElement('div');
+  const url=document.createElement('div');url.className='url';url.textContent=r.url;
+  const detail=document.createElement('div');detail.className='detail';detail.textContent=r.detail||'Sedang diperiksa…';
+  left.append(url,detail);
+  const badge=document.createElement('span');badge.className='status '+(r.status==='ok'?'ok':r.status==='bad'?'bad':'wait');
+  badge.textContent=r.status==='ok'?'BISA DIPUTAR':r.status==='bad'?'GAGAL DIMUAT':'MEMERIKSA';
+  el.append(left,badge);$('results').append(el);
+ });
+}
+function inspect(url){
+ return new Promise(resolve=>{
+  const v=document.createElement('video');
+  let done=false, timer;
+  v.preload='auto';v.muted=true;v.playsInline=true;
+  function finish(status,detail){
+   if(done)return;done=true;clearTimeout(timer);
+   v.pause();v.removeAttribute('src');v.load();v.remove();
+   resolve({status,detail});
+  }
+  v.addEventListener('canplay',()=>finish('ok','Browser mendeteksi video siap diputar.'),{once:true});
+  v.addEventListener('error',()=>{
+   const e=v.error;let msg='Browser gagal memuat atau membaca video.';
+   if(e){if(e.code===2)msg='Gangguan jaringan saat mengambil video.';if(e.code===3)msg='Data diterima, tetapi gagal didekode (kemungkinan codec/file bermasalah).';if(e.code===4)msg='Format atau sumber video tidak didukung / akses ditolak.'}
+   finish('bad',msg);
+  },{once:true});
+  timer=setTimeout(()=>finish('bad','Waktu tunggu habis; video belum berhasil dimuat.'),18000);
+  v.src=url;v.load();
+ });
+}
+$('check').addEventListener('click',async()=>{
+ if(running)return;
+ const links=normalizeLinks($('urls').value);
+ if(!links.length){$('progressText').textContent='Masukkan minimal satu URL HTTP/HTTPS yang valid.';return}
+ records=links.map(url=>({url,status:'wait',detail:'Menunggu pemeriksaan…'}));currentFilter='all';
+ document.querySelectorAll('.filters button').forEach(b=>b.classList.toggle('active',b.dataset.filter==='all'));
+ running=true;$('check').disabled=true;$('progress').style.display='block';render();
+ for(let i=0;i<records.length;i++){
+  records[i].detail='Sedang memuat video…';render();
+  const result=await inspect(records[i].url);
+  Object.assign(records[i],result);render();
+  $('bar').style.width=((i+1)/records.length*100)+'%';
+  $('progressText').textContent=`Memeriksa ${i+1} dari ${records.length} link…`;
+ }
+ running=false;$('check').disabled=false;
+ $('progressText').textContent=`Selesai. ${records.filter(x=>x.status==='ok').length} berhasil dimuat dari ${records.length} link.`;
+});
+$('clear').addEventListener('click',()=>{if(running)return;$('urls').value='';records=[];$('progressText').textContent='';$('progress').style.display='none';$('bar').style.width='0';render()});
+document.querySelectorAll('.filters button').forEach(b=>b.addEventListener('click',()=>{currentFilter=b.dataset.filter;document.querySelectorAll('.filters button').forEach(x=>x.classList.toggle('active',x===b));render()}));
+$('copy').addEventListener('click',async()=>{
+ const lines=records.map(r=>`${r.status==='ok'?'BISA DIPUTAR':'GAGAL / TIDAK TERKONFIRMASI'} | ${r.url} | ${r.detail}`).join('\n');
+ try{await navigator.clipboard.writeText(lines);$('progressText').textContent='Hasil berhasil disalin.'}catch{$('progressText').textContent='Clipboard tidak tersedia di browser ini.'}
+});
+render();
+</script>
+</body>
+</html>
